@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Juego 3D: Álgebra Lineal Pura</title>
+    <style>
+      label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.85rem;
+        margin-bottom: 5px;
+        color: #aaa;
+      }
+
+      .value-input {
+        width: 55px;
+        background: #2a2a2a;
+        color: #00ff88;
+        border: 1px solid #444;
+        border-radius: 3px;
+        text-align: right;
+        font-weight: bold;
+        font-family: "Courier New", Courier, monospace;
+        padding: 2px 4px;
+      }
+
+      .value-input:focus {
+        outline: none;
+        border-color: #00ff88;
+        background: #111;
+      }
+      body {
+        margin: 0;
+        background-color: #121212;
+        color: #ffffff;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        flex-direction: row;
+        height: 100vh;
+        overflow: hidden;
+        touch-action: none; /* Previene scroll táctil no deseado */
+      }
+      #canvas-container {
+        flex-grow: 1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background: #050505;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      #ui-panel {
+        width: 360px;
+        background-color: #1e1e1e;
+        padding: 20px;
+        box-shadow: -2px 0 10px rgba(0, 0, 0, 0.8);
+        overflow-y: auto;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+      }
+
+/* Celulares (Diseño Optimizado) */
+      @media (max-width: 768px) {
+        body {
+          flex-direction: column; /* Canvas siempre arriba, controles abajo */
+        }
+        #canvas-container {
+          height: 45vh; /* 45% de la pantalla para el juego visual */
+          width: 100%;
+        }
+        #ui-panel {
+          width: 100%;
+          height: 55vh; /* 55% para hacer scroll cómodamente por los datos */
+          padding: 15px 10px;
+          box-sizing: border-box; /* Evita desbordamiento horizontal */
+        }
+        /* Compresión del Monitor Matemático para pantallas pequeñas */
+        .matrix-container {
+          font-size: 0.65rem; /* Fuente más pequeña */
+          margin-bottom: 8px;
+        }
+        .matrix-cell {
+          padding: 1px 2px;
+        }
+        .math-title {
+          font-size: 0.75rem;
+        }
+        h2 {
+          font-size: 1rem;
+        }
+      }
+
+      h2 {
+        font-size: 1.1rem;
+        border-bottom: 1px solid #444;
+        padding-bottom: 10px;
+        margin-top: 0;
+      }
+      .control-group {
+        margin-bottom: 10px;
+      }
+      label {
+        display: block;
+        font-size: 0.85rem;
+        margin-bottom: 3px;
+        color: #aaa;
+      }
+      input[type="range"] {
+        width: 100%;
+        cursor: pointer;
+      }
+      .value-display {
+        float: right;
+        color: #00ff88;
+        font-weight: bold;
+      }
+
+      /* Monitor Matemático */
+      .math-section {
+        margin-top: 15px;
+        border-top: 1px dashed #555;
+        padding-top: 15px;
+      }
+      .math-title {
+        color: #00ff88;
+        font-size: 0.8rem;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .matrix-container {
+        display: table;
+        border-left: 2px solid #fff;
+        border-right: 2px solid #fff;
+        border-radius: 4px;
+        padding: 2px 5px;
+        margin-bottom: 10px;
+        width: 100%;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 0.75rem;
+        background: rgba(0, 255, 136, 0.05);
+      }
+      .matrix-row {
+        display: table-row;
+      }
+      .matrix-cell {
+        display: table-cell;
+        text-align: right;
+        padding: 2px 6px;
+        width: 25%;
+      }
+
+      /* HUD del Juego */
+      #hud {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        pointer-events: none;
+        display: none;
+        flex-direction: column;
+      }
+      .score {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #00ff88;
+        text-shadow: 2px 2px 0 #000;
+      }
+      .speed {
+        font-size: 1rem;
+        color: #ffeb3b;
+        text-shadow: 1px 1px 0 #000;
+      }
+
+      button {
+        background-color: #00ff88;
+        color: #000;
+        border: none;
+        padding: 15px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+        border-radius: 5px;
+        margin-top: 15px;
+        transition: background 0.3s;
+        width: 100%;
+      }
+      button:hover {
+        background-color: #00cc6a;
+      }
+
+      .game-over {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(0, 0, 0, 0.85);
+        padding: 30px;
+        border-radius: 10px;
+        text-align: center;
+        border: 2px solid #ff3366;
+        display: none;
+        z-index: 20;
+      }
+      .game-over h1 {
+        color: #ff3366;
+        margin-top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-container">
+      <canvas id="screen"></canvas>
+      <div id="hud">
+        <div class="score">PUNTOS: <span id="scoreVal">0</span></div>
+        <div class="speed">
+          Velocidad Relativa: <span id="speedVal">1.0x</span>
+        </div>
+        <div style="color: #aaa; font-size: 0.8rem; margin-top: 5px">
+          Límites de arena activos (10x10)
+        </div>
+      </div>
+      <div id="gameOverScreen" class="game-over">
+        <h1>¡COLISIÓN!</h1>
+        <p>
+          Supervivencia matemática:
+          <span
+            id="finalScore"
+            style="color: #00ff88; font-weight: bold; font-size: 1.5rem"
+            >0</span
+          >
+          pts
+        </p>
+        <button onclick="reiniciarJuego()" style="margin-top: 15px">
+          Reiniciar Simulación
+        </button>
+        <button
+          onclick="cambiarPerspectiva()"
+          style="
+            margin-top: 10px;
+            background-color: #333;
+            color: #fff;
+            border: 1px solid #555;
+          "
+        >
+          Cambiar Perspectiva
+        </button>
+      </div>
+    </div>
+
+    <div id="ui-panel">
+      <div id="setup-controls">
+        <h2>1. Definir Vector Cámara</h2>
+
+        <div class="control-group">
+          <label
+            >Posición X
+            <input
+              type="number"
+              id="valX"
+              class="value-input"
+              value="0.0"
+              step="0.1"
+          /></label>
+          <input
+            type="range"
+            id="camX"
+            min="-10"
+            max="10"
+            step="0.1"
+            value="0"
+          />
+        </div>
+<div class="control-group">
+                <label>Posición Y <input type="number" id="valY" class="value-input" value="0.0" step="0.1"></label>
+                <input type="range" id="camY" min="-10" max="10" step="0.1" value="0">
+            </div>
+        <div class="control-group">
+          <label
+            >Posición Z
+            <input
+              type="number"
+              id="valZ"
+              class="value-input"
+              value="10.0"
+              step="0.1"
+          /></label>
+          <input
+            type="range"
+            id="camZ"
+            min="-10"
+            max="25"
+            step="0.1"
+            value="10"
+          />
+        </div>
+        <div class="control-group">
+          <label
+            >Yaw (Guiñada)
+            <input
+              type="number"
+              id="valYaw"
+              class="value-input"
+              value="0"
+              step="1"
+          /></label>
+          <input
+            type="range"
+            id="camYaw"
+            min="-90"
+            max="90"
+            step="1"
+            value="0"
+          />
+        </div>
+<div class="control-group">
+                <label>Pitch (Cabeceo) <input type="number" id="valPitch" class="value-input" value="0" step="1"></label>
+                <input type="range" id="camPitch" min="-90" max="90" step="1" value="0">
+            </div>
+        <div class="control-group">
+          <label
+            >Roll (Alabeo)
+            <input
+              type="number"
+              id="valRoll"
+              class="value-input"
+              value="0"
+              step="1"
+          /></label>
+          <input
+            type="range"
+            id="camRoll"
+            min="-180"
+            max="180"
+            step="1"
+            value="0"
+          />
+        </div>
+
+        <button id="btnStart">BLOQUEAR VISTA E INICIAR</button>
+      </div>
+
+<div class="math-section">
+            <h2>2. Monitor Algebraico</h2>
+            
+            <div class="math-title">1. Rotación (R)</div>
+            <div id="matR" class="matrix-container"></div>
+
+            <div class="math-title">2. Inversa (R^T)</div>
+            <div id="matRT" class="matrix-container"></div>
+
+            <div class="math-title">3. Traslación Inversa (T^-1)</div>
+            <div id="matT" class="matrix-container"></div>
+
+            <div class="math-title">4. Matriz de Vista (R^T * T^-1)</div>
+            <div id="matV" class="matrix-container"></div>
+        </div>
+    <script>
+      // --- 1. MOTOR MATEMÁTICO PURO ---
+      function crearIdentidad() {
+        return [
+          [1, 0, 0, 0],
+          [0, 1, 0, 0],
+          [0, 0, 1, 0],
+          [0, 0, 0, 1],
+        ];
+      }
+      function multiplicar(A, B) {
+        let C = [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ];
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 4; j++)
+            for (let k = 0; k < 4; k++) C[i][j] += A[i][k] * B[k][j];
+        return C;
+      }
+      function transformar(M, v) {
+        return [
+          M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2] + M[0][3] * v[3],
+          M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2] + M[1][3] * v[3],
+          M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2] + M[2][3] * v[3],
+          M[3][0] * v[0] + M[3][1] * v[1] + M[3][2] * v[2] + M[3][3] * v[3],
+        ];
+      }
+      function transponer(M) {
+        let T = crearIdentidad();
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 4; j++) T[i][j] = M[j][i];
+        return T;
+      }
+      function rotX(a) {
+        let c = Math.cos(a),
+          s = Math.sin(a);
+        return [
+          [1, 0, 0, 0],
+          [0, c, -s, 0],
+          [0, s, c, 0],
+          [0, 0, 0, 1],
+        ];
+      }
+      function rotY(a) {
+        let c = Math.cos(a),
+          s = Math.sin(a);
+        return [
+          [c, 0, s, 0],
+          [0, 1, 0, 0],
+          [-s, 0, c, 0],
+          [0, 0, 0, 1],
+        ];
+      }
+      function rotZ(a) {
+        let c = Math.cos(a),
+          s = Math.sin(a);
+        return [
+          [c, -s, 0, 0],
+          [s, c, 0, 0],
+          [0, 0, 1, 0],
+          [0, 0, 0, 1],
+        ];
+      }
+      function traslacionInv(x, y, z) {
+        return [
+          [1, 0, 0, -x],
+          [0, 1, 0, -y],
+          [0, 0, 1, -z],
+          [0, 0, 0, 1],
+        ];
+      }
+      function proyeccion(fov, asp, n, f) {
+        let t = 1 / Math.tan((fov * Math.PI) / 180 / 2),
+          r = n - f;
+        return [
+          [t / asp, 0, 0, 0],
+          [0, t, 0, 0],
+          [0, 0, (f + n) / r, (2 * f * n) / r],
+          [0, 0, -1, 0],
+        ];
+      }
+
+      function generarHTMLMatriz(M) {
+        let html = "";
+        for (let i = 0; i < 4; i++) {
+          html += '<div class="matrix-row">';
+          for (let j = 0; j < 4; j++)
+            html +=
+              '<div class="matrix-cell">' +
+              (M[i][j] >= 0 ? "&nbsp;" : "") +
+              M[i][j].toFixed(2) +
+              "</div>";
+          html += "</div>";
+        }
+        return html;
+      }
+
+      // --- 2. GEOMETRÍA DEL MUNDO ---
+      const cuboVerts = [
+        [-1, -1, -1, 1],
+        [1, -1, -1, 1],
+        [1, 1, -1, 1],
+        [-1, 1, -1, 1],
+        [-1, -1, 1, 1],
+        [1, -1, 1, 1],
+        [1, 1, 1, 1],
+        [-1, 1, 1, 1],
+      ];
+      const cuboAristas = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+      ];
+
+      // La "Arena" delimitada (un túnel donde se mueve el cubo)
+      const arenaLados = 5; // Limite de -5 a 5 (Area de 10x10)
+      const arenaVerts = [
+        [-arenaLados, -arenaLados, 0, 1],
+        [arenaLados, -arenaLados, 0, 1],
+        [arenaLados, arenaLados, 0, 1],
+        [-arenaLados, arenaLados, 0, 1], // Entrada
+        [-arenaLados, -arenaLados, -40, 1],
+        [arenaLados, -arenaLados, -40, 1],
+        [arenaLados, arenaLados, -40, 1],
+        [-arenaLados, arenaLados, -40, 1], // Profundidad
+      ];
+      const arenaAristas = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+      ];
+
+      const canvas = document.getElementById("screen");
+      const ctx = canvas.getContext("2d");
+
+      function ajustarCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+      }
+      window.addEventListener("resize", ajustarCanvas);
+      ajustarCanvas();
+
+      // --- 3. VARIABLES DE JUEGO ---
+      let estado = "SETUP"; // SETUP, JUGANDO, GAMEOVER
+      let viewMatrix = crearIdentidad();
+      let projMatrix = crearIdentidad();
+
+      let jugador = { x: 0, y: 0, z: 0 };
+      let obstaculos = [];
+      let puntos = 0;
+      let frames = 0;
+
+      // SISTEMA DE VELOCIDAD ESCALABLE
+      let velocidadBase = 0.25;
+      let velocidadActual = velocidadBase;
+
+      // --- 4. CONTROLES E INTERFAZ ---
+      // --- 4. CONTROLES E INTERFAZ (Sincronización Bidireccional) ---
+      const ejes = ["X", "Y", "Z", "Yaw", "Pitch", "Roll"];
+
+      ejes.forEach((eje) => {
+        let slider = document.getElementById("cam" + eje);
+        let inputNum = document.getElementById("val" + eje);
+
+        // Si mueves el slider, se actualiza la caja de texto
+        slider.addEventListener("input", (e) => {
+          inputNum.value = e.target.value;
+        });
+
+        // Si escribes en la caja de texto, se mueve el slider
+        inputNum.addEventListener("input", (e) => {
+          let val = parseFloat(e.target.value);
+          if (!isNaN(val)) {
+            slider.value = val;
+          }
+        });
+      });
+
+      document.getElementById("btnStart").addEventListener("click", () => {
+        document.getElementById("setup-controls").style.display = "none";
+        document.getElementById("hud").style.display = "flex";
+        estado = "JUGANDO";
+        reiniciarValores();
+      });
+
+      function reiniciarValores() {
+        puntos = 0;
+        obstaculos = [];
+        jugador = { x: 0, y: 0, z: 0 };
+        velocidadActual = velocidadBase;
+        document.getElementById("scoreVal").innerText = puntos;
+        document.getElementById("speedVal").innerText = "1.0x";
+      }
+
+      function reiniciarJuego() {
+        estado = "JUGANDO";
+        document.getElementById("gameOverScreen").style.display = "none";
+        reiniciarValores();
+      }
+
+      function cambiarPerspectiva() {
+        // 1. Ocultar la pantalla de muerte y el HUD del juego
+        document.getElementById("gameOverScreen").style.display = "none";
+        document.getElementById("hud").style.display = "none";
+
+        // 2. Volver a mostrar los controles de la cámara
+        document.getElementById("setup-controls").style.display = "block";
+
+        // 3. Limpiar variables y devolver el estado a Modo Fotografía
+        reiniciarValores();
+        estado = "SETUP";
+      }
+
+      // CONTROL TÁCTIL / RATÓN CON LÍMITES MATEMÁTICOS (CLAMPING)
+      let tocando = false;
+      function mapearMovimiento(clienteX, clienteY) {
+        if (estado !== "JUGANDO") return;
+        let rect = canvas.getBoundingClientRect();
+        let normX = (clienteX - rect.left) / canvas.width;
+        let normY = (clienteY - rect.top) / canvas.height;
+
+        // Mapeo proyectado
+        let targetX = (normX - 0.5) * 14;
+        let targetY = -(normY - 0.5) * 14;
+
+        // LÍMITES DE ARENA: El cubo no puede salir del túnel (Restricción Matemática)
+        let limite = arenaLados - 1; // -1 para considerar el tamaño del cubo
+        jugador.x = Math.max(-limite, Math.min(limite, targetX));
+        jugador.y = Math.max(-limite, Math.min(limite, targetY));
+      }
+
+      canvas.addEventListener(
+        "touchstart",
+        (e) => {
+          tocando = true;
+          mapearMovimiento(e.touches[0].clientX, e.touches[0].clientY);
+        },
+        { passive: false },
+      );
+      canvas.addEventListener(
+        "touchmove",
+        (e) => {
+          e.preventDefault();
+          mapearMovimiento(e.touches[0].clientX, e.touches[0].clientY);
+        },
+        { passive: false },
+      );
+      canvas.addEventListener("touchend", () => {
+        tocando = false;
+      });
+      canvas.addEventListener("mousedown", (e) => {
+        tocando = true;
+        mapearMovimiento(e.clientX, e.clientY);
+      });
+      canvas.addEventListener("mousemove", (e) => {
+        if (tocando) mapearMovimiento(e.clientX, e.clientY);
+      });
+      canvas.addEventListener("mouseup", () => {
+        tocando = false;
+      });
+
+      // --- 5. BUCLE PRINCIPAL (RENDER Y MATEMÁTICAS) ---
+      function gameLoop() {
+
+
+        
+        ctx.fillStyle = "#050505";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        projMatrix = proyeccion(60, canvas.width / canvas.height, 0.1, 100);
+
+        // 1. ACTUALIZAR MATRICES DESDE UI (Siempre activas para el monitor)
+        let cx = parseFloat(document.getElementById("camX").value);
+        let cy = parseFloat(document.getElementById("camY").value);
+        let cz = parseFloat(document.getElementById("camZ").value);
+        let pitch =
+          (parseFloat(document.getElementById("camPitch").value) * Math.PI) /
+          180;
+        let yaw =
+          (parseFloat(document.getElementById("camYaw").value) * Math.PI) / 180;
+        let roll =
+          (parseFloat(document.getElementById("camRoll").value) * Math.PI) /
+          180;
+
+        let Rcam = multiplicar(rotZ(roll), multiplicar(rotX(pitch), rotY(yaw)));
+        let RcamInv = transponer(Rcam);
+        let TcamInv = traslacionInv(cx, cy, cz);
+        viewMatrix = multiplicar(RcamInv, TcamInv);
+
+      // Actualizar Monitor HTML en tiempo real
+        document.getElementById("matR").innerHTML = generarHTMLMatriz(Rcam); // <--- ESTA ES LA LÍNEA NUEVA
+        document.getElementById("matRT").innerHTML = generarHTMLMatriz(RcamInv);
+        document.getElementById("matT").innerHTML = generarHTMLMatriz(TcamInv);
+        document.getElementById("matV").innerHTML =
+          generarHTMLMatriz(viewMatrix);
+
+        // 2. DIBUJAR LA ARENA (Guía visual de los límites)
+        dibujarGeometria(arenaVerts, arenaAristas, viewMatrix, "#333333", {
+          x: 0,
+          y: 0,
+          z: 0,
+        });
+
+        if (estado === "SETUP") {
+          // En setup solo dibujamos al jugador estático
+          dibujarGeometria(
+            cuboVerts,
+            cuboAristas,
+            viewMatrix,
+            "#00ff88",
+            jugador,
+          );
+        } else if (estado === "JUGANDO") {
+          frames++;
+
+          // INCREMENTO DE VELOCIDAD INFINITO (Dificultad progresiva basada en puntos)
+          velocidadActual = velocidadBase + puntos * 0.005;
+          document.getElementById("speedVal").innerText =
+            (velocidadActual / velocidadBase).toFixed(1) + "x";
+
+          // Spawn de obstáculos dinámico basado en velocidad
+          let spawnRate = Math.max(
+            10,
+            Math.floor(40 / (velocidadActual / velocidadBase)),
+          );
+          if (frames % spawnRate === 0) {
+            let limitSpwn = arenaLados - 1.5;
+            obstaculos.push({
+              x: Math.random() * (limitSpwn * 2) - limitSpwn,
+              y: Math.random() * (limitSpwn * 2) - limitSpwn,
+              z: -40,
+              pasado: false,
+            });
+          }
+
+          // Procesar Obstáculos
+          for (let i = obstaculos.length - 1; i >= 0; i--) {
+            let obs = obstaculos[i];
+            obs.z += velocidadActual;
+
+            // Colisión 3D Exacta
+            if (Math.abs(obs.z - jugador.z) < 2.0) {
+              // Tolerancia Z
+              if (
+                Math.abs(obs.x - jugador.x) < 2.0 &&
+                Math.abs(obs.y - jugador.y) < 2.0
+              ) {
+                // Tolerancia X,Y
+                estado = "GAMEOVER";
+                document.getElementById("finalScore").innerText = puntos;
+                document.getElementById("gameOverScreen").style.display =
+                  "block";
+              } else if (!obs.pasado) {
+                puntos += 10;
+                obs.pasado = true;
+                document.getElementById("scoreVal").innerText = puntos;
+              }
+            }
+
+            if (obs.z > 5) obstaculos.splice(i, 1);
+            else
+              dibujarGeometria(
+                cuboVerts,
+                cuboAristas,
+                viewMatrix,
+                "#ff3366",
+                obs,
+              );
+          }
+
+          // Dibujar Jugador
+          dibujarGeometria(
+            cuboVerts,
+            cuboAristas,
+            viewMatrix,
+            "#00ff88",
+            jugador,
+          );
+        }
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // PIPELINE DE GRÁFICOS MATEMÁTICOS
+      function dibujarGeometria(
+        verticesBase,
+        aristas,
+        vMat,
+        color,
+        transformacionModelo,
+      ) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        aristas.forEach((arista) => {
+          let w1 = [...verticesBase[arista[0]]];
+          let w2 = [...verticesBase[arista[1]]];
+
+          // Espacio de Modelo
+          w1[0] += transformacionModelo.x;
+          w1[1] += transformacionModelo.y;
+          w1[2] += transformacionModelo.z;
+          w2[0] += transformacionModelo.x;
+          w2[1] += transformacionModelo.y;
+          w2[2] += transformacionModelo.z;
+
+          // Espacio de Vista
+          let v1 = transformar(vMat, w1);
+          let v2 = transformar(vMat, w2);
+          if (v1[2] >= -0.1 || v2[2] >= -0.1) return; // Frustum culling estricto
+
+          // Espacio de Proyección
+          let p1 = transformar(projMatrix, v1);
+          let p2 = transformar(projMatrix, v2);
+
+          // División Homogénea W
+          p1[0] /= p1[3];
+          p1[1] /= p1[3];
+          p2[0] /= p2[3];
+          p2[1] /= p2[3];
+
+          // Mapeo a Pantalla
+          let x1 = (p1[0] + 1) * 0.5 * canvas.width;
+          let y1 = (1 - p1[1]) * 0.5 * canvas.height;
+          let x2 = (p2[0] + 1) * 0.5 * canvas.width;
+          let y2 = (1 - p2[1]) * 0.5 * canvas.height;
+
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+        });
+        ctx.stroke();
+      }
+
+      gameLoop();
+    </script>
+  </body>
+</html>
